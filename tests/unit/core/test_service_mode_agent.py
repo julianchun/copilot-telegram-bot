@@ -317,3 +317,23 @@ class TestPlanRead:
         result = await svc.plan_read()
 
         assert result == (False, None, None)
+
+async def test_get_auth_status_returns_default_when_start_fails():
+    svc = object.__new__(CopilotService)
+    svc._is_running = False
+    svc.start = AsyncMock(side_effect=RuntimeError("no cli"))
+
+    assert await svc.get_auth_status() == "User"
+
+
+async def test_chat_raises_clear_error_when_start_fails():
+    svc = object.__new__(CopilotService)
+    svc._chat_lock = asyncio.Lock()
+    svc._cancelled = False
+    svc.session = None
+    svc.start = AsyncMock(side_effect=RuntimeError("auth failed"))
+
+    with pytest.raises(RuntimeError, match="Could not start the Copilot session"):
+        await svc.chat("hi")
+
+    assert not svc._chat_lock.locked()
