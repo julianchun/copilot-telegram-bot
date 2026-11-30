@@ -303,9 +303,9 @@ class CopilotService(EventHandlerMixin, SessionMixin):
         return "unknown"
 
     async def get_auth_status(self) -> str:
-        if not self._is_running:
-            await self.start()
         try:
+            if not self._is_running:
+                await self.start()
             status = await self.client.get_auth_status()
             logger.debug(f"Auth Check: {status}")
             return status.login if hasattr(status, 'login') else "User"
@@ -603,7 +603,13 @@ class CopilotService(EventHandlerMixin, SessionMixin):
         async with self._chat_lock:
             self._cancelled = False
             if not self.session:
-                await self.start()
+                try:
+                    await self.start()
+                except Exception as e:
+                    logger.error(f"Failed to start Copilot session: {e}")
+                    raise RuntimeError(f"Could not start the Copilot session: {e}") from e
+                if not self.session:
+                    raise RuntimeError("Could not start the Copilot session.")
             self.current_callback = content_callback
             ctx.status_callback = status_callback
             self.interaction_callback = interaction_callback
